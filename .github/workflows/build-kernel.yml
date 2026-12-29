@@ -28,6 +28,7 @@ jobs:
           export ARCH=arm64
           export SUBARCH=arm64
           mkdir -p out
+          unzip -o spesnd_bt_defconfig.zip
           cp spesnd_bt_defconfig out/.config
           make O=out olddefconfig
 
