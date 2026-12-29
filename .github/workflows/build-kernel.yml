@@ -1,0 +1,112 @@
+name: Build spesnd NetHunter Kernel (BT + btusb)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - uvite
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Kernel Source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex gcc-aarch64-linux-gnu \
+            gcc-arm-linux-gnueabi git libelf-dev libssl-dev lz4 python3 \
+            unzip zip clang lld llvm
+
+      - name: Load spesnd BT Config
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          mkdir -p out
+          cp spesnd_bt_defconfig out/.config
+          make O=out olddefconfig
+
+      - name: Verify BT and Core Configs
+        run: |
+          for cfg in \
+            CONFIG_BT=y \
+            CONFIG_BT_HCIBTUSB=y \
+            CONFIG_BT_RFCOMM=y \
+            CONFIG_BT_BNEP=y \
+            CONFIG_BT_HIDP=y \
+            CONFIG_BT_HCIVHCI=y \
+            CONFIG_BT_HCIUART=y \
+            CONFIG_PACKET=y \
+            CONFIG_SYSVIPC=y \
+            CONFIG_POSIX_MQUEUE=y; do
+            echo "Checking $cfg"
+            grep -q "^${cfg}$" out/.config || { echo "MISSING: $cfg"; exit 1; }
+          done
+
+      - name: Build Kernel
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export KBUILD_BUILD_USER=spesnd-bt
+          export KBUILD_BUILD_HOST=github-actions
+
+          make -j$(nproc) O=out \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            LLVM=1 \
+            LLVM_IAS=1
+
+      - name: Package with AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
+          rm -rf anykernel/.git anykernel/README.md
+          cp out/arch/arm64/boot/Image.gz anykernel/
+          if [ -f out/arch/arm64/boot/dtbo.img ]; then
+            cp out/arch/arm64/boot/dtbo.img anykernel/
+          fi
+          cat << 'AKEOF' > anykernel/anykernel.sh
+          properties() { '
+          kernel.string=4.19.318-spesnd-bt
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=spes
+          device.name2=spesn
+          supported.versions=13.0-15.0
+          supported.patchlevels=
+          supported.vendorpatchlevels=
+          '; }
+
+          boot_attributes() {
+          set_perm_recursive 0 0 755 644 $ramdisk/*;
+          set_perm_recursive 0 0 750 750 $ramdisk/init* $ramdisk/sbin;
+          }
+
+          block=boot;
+          is_slot_device=auto;
+          ramdisk_compression=auto;
+          patch_vbmeta_flag=auto;
+
+          . tools/ak3-core.sh;
+
+          dump_boot;
+          write_boot;
+          AKEOF
+          sed -i 's/^          //' anykernel/anykernel.sh
+          cd anykernel && zip -r9 ../spesnd-bt-ksu.zip ./*
+
+      - name: Upload Flashable Zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: spesnd-bt-ksu
+          path: spesnd-bt-ksu.zip
+          
