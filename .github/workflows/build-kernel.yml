@@ -22,7 +22,7 @@ jobs:
             bc bison build-essential ccache curl flex gcc-aarch64-linux-gnu \
             gcc-arm-linux-gnueabi git libelf-dev libssl-dev lz4 python3 \
             unzip zip clang lld llvm
-
+          
       - name: Load spesnd BT Config
         run: |
           export ARCH=arm64
@@ -30,7 +30,7 @@ jobs:
           mkdir -p out
           unzip -o spesnd_bt_defconfig.zip
           cp spesnd_bt_defconfig out/.config
-          make O=out olddefconfig
+          make O=out CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1 olddefconfig
 
       - name: Verify BT and Core Configs
         run: |
