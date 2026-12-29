@@ -55,6 +55,7 @@ jobs:
           export SUBARCH=arm64
           export KBUILD_BUILD_USER=spesnd-bt
           export KBUILD_BUILD_HOST=github-actions
+          awk '!seen[$0]++ || $0 !~ /yamltree\.o/' scripts/dtc/Makefile > /tmp/dtc_mk && mv /tmp/dtc_mk scripts/dtc/Makefile
 
           make -j$(nproc) O=out \
             CC=clang \
