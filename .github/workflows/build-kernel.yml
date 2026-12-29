@@ -30,6 +30,7 @@ jobs:
           mkdir -p out
           unzip -o spesnd_bt_defconfig.zip
           cp spesnd_bt_defconfig out/.config
+          scripts/config --file out/.config --disable CONFIG_KEXEC --disable CONFIG_KEXEC_CORE
           make O=out CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1 olddefconfig
 
       - name: Verify BT and Core Configs
